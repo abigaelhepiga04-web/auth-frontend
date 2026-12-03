@@ -4,205 +4,213 @@ import { Router } from '@angular/router';
 import { Observable, tap, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
+export type UserRole = 'USER' | 'ADMIN';
 
 // Interfaces matching backend DTOs
 export interface User {
-   id: number;
-   name: string;
-   email: string;
-   isActive: boolean;
-   createdAt: string;
+  id: number;
+  name: string;
+  email: string;
+  age?: number | null;
+  role: UserRole;
+  isActive: boolean;
+  createdAt: string;
 }
-
 
 export interface LoginRequest {
-   email: string;
-   password: string;
+  email: string;
+  password: string;
 }
-
 
 export interface RegisterRequest {
-   name: string;
-   email: string;
-   password: string;
-   age?: number;
+  name: string;
+  email: string;
+  password: string;
+  age?: number;
 }
-
 
 export interface AuthResponse {
-   token: string;
-   user: User;
+  token: string;
+  user: User;
 }
-
 
 export interface ApiResponse<T> {
-   success: boolean;
-   message?: string;
-   data?: T;
-   error?: {
-       code: string;
-       message: string;
-       details?: any;
-   };
+  success: boolean;
+  message?: string;
+  data?: T;
+  error?: {
+    code: string;
+    message: string;
+    details?: any;
+  };
 }
 
-
 @Injectable({
-   providedIn: 'root'
+  providedIn: 'root',
 })
 export class AuthService {
-   private http = inject(HttpClient);
-   private router = inject(Router);
-   private apiUrl = environment.apiUrl;
+  private http = inject(HttpClient);
+  private router = inject(Router);
+  private apiUrl = environment.apiUrl;
 
+  // === SIGNALS (Reactive State) ===
+  private currentUserSignal = signal<User | null>(this.getStoredUser());
+  private tokenSignal = signal<string | null>(this.getStoredToken());
+  private loadingSignal = signal<boolean>(false);
+  private errorSignal = signal<string | null>(null);
 
-   // === SIGNALS (Reactive State) ===
-   private currentUserSignal = signal<User | null>(this.getStoredUser());
-   private tokenSignal = signal<string | null>(this.getStoredToken());
-   private loadingSignal = signal<boolean>(false);
-   private errorSignal = signal<string | null>(null);
+  // === COMPUTED SIGNALS (Derived State) ===
+  isLoggedIn = computed(() => !!this.tokenSignal() && !!this.currentUserSignal());
+  currentUser = computed(() => this.currentUserSignal());
+  isAdmin = computed(() => this.currentUserSignal()?.role === 'ADMIN');
+  currentToken = computed(() => this.tokenSignal());
+  isLoading = computed(() => this.loadingSignal());
+  error = computed(() => this.errorSignal());
 
+  // === METHODS ===
 
-   // === COMPUTED SIGNALS (Derived State) ===
-   isLoggedIn = computed(() => !!this.tokenSignal() && !!this.currentUserSignal());
-   currentUser = computed(() => this.currentUserSignal());
-   currentToken = computed(() => this.tokenSignal());
-   isLoading = computed(() => this.loadingSignal());
-   error = computed(() => this.errorSignal());
+  login(credentials: LoginRequest): Observable<AuthResponse> {
+    this.loadingSignal.set(true);
+    this.errorSignal.set(null);
 
+    return this.http
+      .post<ApiResponse<AuthResponse>>(`${this.apiUrl}/auth/login`, credentials)
+      .pipe(
+        tap({
+          next: (response) => {
+            if (response.success && response.data) {
+              this.handleLoginSuccess(response.data);
+            }
+          },
+          error: (error) => {
+            this.loadingSignal.set(false);
+            this.errorSignal.set(
+              error.error?.error?.message || 'Login failed'
+            );
+          },
+        }),
+        map((response) => {
+          this.loadingSignal.set(false);
+          return response.data!;
+        })
+      );
+  }
 
-   // === METHODS ===
+  register(data: RegisterRequest): Observable<{ message: string }> {
+    this.loadingSignal.set(true);
+    this.errorSignal.set(null);
 
+    return this.http
+      .post<ApiResponse<{ message: string; userId: number }>>(
+        `${this.apiUrl}/auth/register`,
+        data
+      )
+      .pipe(
+        tap({
+          error: (error) => {
+            this.loadingSignal.set(false);
+            this.errorSignal.set(
+              error.error?.error?.message || 'Registration failed'
+            );
+          },
+        }),
+        map((response) => {
+          this.loadingSignal.set(false);
+          return {
+            message: response.data?.message || 'Registration successful',
+          };
+        })
+      );
+  }
 
-   login(credentials: LoginRequest): Observable<AuthResponse> {
-       this.loadingSignal.set(true);
-       this.errorSignal.set(null);
+  verifyEmail(token: string): Observable<{ message: string }> {
+    return this.http
+      .get<ApiResponse<null>>(`${this.apiUrl}/auth/verify-email?token=${token}`)
+      .pipe(
+        map((response) => ({
+          message: response.message || 'Email verified successfully',
+        }))
+      );
+  }
 
+  forgotPassword(email: string): Observable<{ message: string }> {
+    return this.http
+      .post<ApiResponse<null>>(`${this.apiUrl}/auth/forgot-password`, { email })
+      .pipe(
+        map((response) => ({
+          message: response.message || 'Reset link sent',
+        }))
+      );
+  }
 
-       return this.http.post<ApiResponse<AuthResponse>>(
-           `${this.apiUrl}/auth/login`,
-           credentials
-       ).pipe(
-           tap({
-               next: (response) => {
-                   if (response.success && response.data) {
-                       this.handleLoginSuccess(response.data);
-                   }
-               },
-               error: (error) => {
-                   this.loadingSignal.set(false);
-                   this.errorSignal.set(
-                       error.error?.error?.message || 'Login failed'
-                   );
-               }
-           }),
-           map(response => {
-               this.loadingSignal.set(false);
-               return response.data!;
-           })
-       );
-   }
+  resetPassword(
+    token: string,
+    newPassword: string
+  ): Observable<{ message: string }> {
+    return this.http
+      .post<ApiResponse<null>>(`${this.apiUrl}/auth/reset-password`, {
+        token,
+        newPassword,
+      })
+      .pipe(
+        map((response) => ({
+          message: response.message || 'Password reset successful',
+        }))
+      );
+  }
 
+  getCurrentUser(): Observable<User> {
+    return this.http.get<ApiResponse<User>>(`${this.apiUrl}/auth/me`).pipe(
+      map((response) => this.normalizeUser(response.data!)),
+      tap((user) => this.updateStoredUser(user))
+    );
+  }
 
-   register(data: RegisterRequest): Observable<{ message: string }> {
-       this.loadingSignal.set(true);
-       this.errorSignal.set(null);
+  verifySession(): Observable<User> {
+    return this.getCurrentUser();
+  }
 
+  logout(): void {
+    this.currentUserSignal.set(null);
+    this.tokenSignal.set(null);
+    localStorage.removeItem('auth_token');
+    localStorage.removeItem('current_user');
+    this.router.navigate(['/auth/login']);
+  }
 
-       return this.http.post<ApiResponse<{ message: string; userId: number }>>(
-           `${this.apiUrl}/auth/register`,
-           data
-       ).pipe(
-           tap({
-               error: (error) => {
-                   this.loadingSignal.set(false);
-                   this.errorSignal.set(
-                       error.error?.error?.message || 'Registration failed'
-                   );
-               }
-           }),
-           map(response => {
-               this.loadingSignal.set(false);
-               return { message: response.data?.message || 'Registration successful' };
-           })
-       );
-   }
+  clearError(): void {
+    this.errorSignal.set(null);
+  }
 
+  // === PRIVATE HELPERS ===
 
-   verifyEmail(token: string): Observable<{ message: string }> {
-       return this.http.get<ApiResponse<null>>(
-           `${this.apiUrl}/auth/verify-email?token=${token}`
-       ).pipe(
-           map(response => ({
-               message: response.message || 'Email verified successfully'
-           }))
-       );
-   }
+  private handleLoginSuccess(authData: AuthResponse): void {
+    const normalizedUser = this.normalizeUser(authData.user);
+    this.tokenSignal.set(authData.token);
+    localStorage.setItem('auth_token', authData.token);
+    this.updateStoredUser(normalizedUser);
+  }
 
+  private updateStoredUser(user: User): void {
+    const normalized = this.normalizeUser(user);
+    this.currentUserSignal.set(normalized);
+    localStorage.setItem('current_user', JSON.stringify(normalized));
+  }
 
-   forgotPassword(email: string): Observable<{ message: string }> {
-       return this.http.post<ApiResponse<null>>(
-           `${this.apiUrl}/auth/forgot-password`,
-           { email }
-       ).pipe(
-           map(response => ({
-               message: response.message || 'Reset link sent'
-           }))
-       );
-   }
+  private normalizeUser(user: any): User {
+    return {
+      ...user,
+      age: user?.age !== undefined && user?.age !== null ? Number(user.age) : null,
+      role: user?.role === 'ADMIN' ? 'ADMIN' : 'USER',
+    };
+  }
 
+  private getStoredToken(): string | null {
+    return localStorage.getItem('auth_token');
+  }
 
-   resetPassword(token: string, newPassword: string): Observable<{ message: string }> {
-       return this.http.post<ApiResponse<null>>(
-           `${this.apiUrl}/auth/reset-password`,
-           { token, newPassword }
-       ).pipe(
-           map(response => ({
-               message: response.message || 'Password reset successful'
-           }))
-       );
-   }
-
-
-   getCurrentUser(): Observable<User> {
-       return this.http.get<ApiResponse<User>>(`${this.apiUrl}/auth/me`).pipe(
-           map(response => response.data!)
-       );
-   }
-
-
-   logout(): void {
-       this.currentUserSignal.set(null);
-       this.tokenSignal.set(null);
-       localStorage.removeItem('auth_token');
-       localStorage.removeItem('current_user');
-       this.router.navigate(['/auth/login']);
-   }
-
-
-   clearError(): void {
-       this.errorSignal.set(null);
-   }
-
-
-   // === PRIVATE HELPERS ===
-
-
-   private handleLoginSuccess(authData: AuthResponse): void {
-       this.tokenSignal.set(authData.token);
-       this.currentUserSignal.set(authData.user);
-       localStorage.setItem('auth_token', authData.token);
-       localStorage.setItem('current_user', JSON.stringify(authData.user));
-   }
-
-
-   private getStoredToken(): string | null {
-       return localStorage.getItem('auth_token');
-   }
-
-
-   private getStoredUser(): User | null {
-       const stored = localStorage.getItem('current_user');
-       return stored ? JSON.parse(stored) : null;
-   }
+  private getStoredUser(): User | null {
+    const stored = localStorage.getItem('current_user');
+    return stored ? this.normalizeUser(JSON.parse(stored)) : null;
+  }
 }

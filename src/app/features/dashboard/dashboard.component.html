@@ -1,36 +1,97 @@
-<div class="dashboard">
-   <header class="dashboard-header">
-       <h1>Dashboard</h1>
-      
-       @if (currentUser(); as user) {
-           <div class="user-info">
-               <span>Welcome, {{ user.name }}!</span>
-               <button (click)="logout()" class="btn btn-secondary">
-                   Logout
-               </button>
-           </div>
-       }
-   </header>
+<app-app-header />
 
+<section class="dashboard-page">
+  <header class="dashboard-header">
+    <div>
+      <h1>Dashboard</h1>
+      <p class="dashboard-subtitle">
+        Account overview and quick access to your tasks
+      </p>
+    </div>
 
-   <main class="dashboard-content">
-       <div class="welcome-card">
-           <h2>Welcome to Your Dashboard</h2>
-           @if (currentUser(); as user) {
-               <p>You are logged in as <strong>{{ user.email }}</strong></p>
-               <p>Account created: {{ user.createdAt | date:'medium' }}</p>
-           }
-       </div>
+    <div class="header-actions">
+      <button
+        type="button"
+        class="btn btn-verify-session"
+        (click)="verifySession()"
+        [disabled]="verifyingSession()"
+      >
+        {{ verifyingSession() ? 'Verifying...' : 'Verify Session (/api/auth/me)' }}
+      </button>
 
+      @if (isAdmin()) {
+        <a routerLink="/admin/users" class="btn btn-secondary">
+          Manage Users
+        </a>
+      }
 
-       <div class="info-card">
-           <h3>Your Authentication Status</h3>
-           <ul>
-               <li>✓ JWT Token stored securely</li>
-               <li>✓ Email verified</li>
-               <li>✓ Protected routes working</li>
-               <li>✓ Automatic token attachment</li>
-           </ul>
-       </div>
-   </main>
-</div>
+      <a routerLink="/tasks" class="btn btn-primary">
+        + Open Tasks
+      </a>
+    </div>
+  </header>
+
+  @if (sessionStatusMessage(); as sessionMsg) {
+    <div class="alert alert-success" role="status">
+      <strong>&#10003;</strong> {{ sessionMsg }}
+    </div>
+  }
+
+  @if (sessionStatusError(); as sessionErr) {
+    <div class="alert alert-error" role="alert">
+      {{ sessionErr }}
+    </div>
+  }
+
+  @if (currentUser(); as user) {
+    <div class="dashboard-grid">
+      <div class="info-card">
+        <h2>Account Details</h2>
+        <dl class="detail-list">
+          <div class="detail-row">
+            <dt>Name</dt>
+            <dd>{{ user.name }}</dd>
+          </div>
+          <div class="detail-row">
+            <dt>Email</dt>
+            <dd>{{ user.email }}</dd>
+          </div>
+          <div class="detail-row">
+            <dt>Age</dt>
+            <dd>{{ user.age ?? '—' }}</dd>
+          </div>
+          <div class="detail-row">
+            <dt>Role</dt>
+            <dd><span class="role-badge">{{ user.role }}</span></dd>
+          </div>
+          <div class="detail-row">
+            <dt>Created</dt>
+            <dd>{{ user.createdAt | date: 'medium' }}</dd>
+          </div>
+        </dl>
+      </div>
+
+      <div class="info-card">
+        <h2>Session &amp; Security</h2>
+        <ul class="status-list">
+          <li>
+            <span class="status-check">&#10003;</span>
+            <span>JWT Token stored securely</span>
+          </li>
+          <li>
+            <span class="status-check">&#10003;</span>
+            <span>Email verified</span>
+          </li>
+          <li>
+            <span class="status-check">&#10003;</span>
+            <span>Protected routes active</span>
+          </li>
+          <li>
+            <span class="status-check">&#10003;</span>
+            <span>Auth token attached automatically</span>
+          </li>
+        </ul>
+      </div>
+    </div>
+  }
+</section>

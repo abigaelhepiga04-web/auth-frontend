@@ -10,7 +10,7 @@ import { AuthService } from '../../../core/services/auth.service';
    standalone: true,
    imports: [CommonModule, ReactiveFormsModule, RouterLink],
    templateUrl: './login.component.html',
-   styleUrl: './login.component.css'
+//    styleUrl: './login.component.css'
 })
 export class LoginComponent implements OnInit {
    private fb = inject(FormBuilder);

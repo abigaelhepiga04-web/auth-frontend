@@ -1,32 +1,38 @@
 <div class="auth-container">
-   <div class="auth-card">
-       @switch (status()) {
-           @case ('loading') {
-               <div class="loading-state">
-                   <div class="spinner"></div>
-                   <h2>Verifying your email...</h2>
-               </div>
-           }
-           @case ('success') {
-               <div class="success-state">
-                   <div class="icon success-icon">✓</div>
-                   <h2>Email Verified!</h2>
-                   <p>{{ message() }}</p>
-                   <a routerLink="/auth/login" class="btn btn-primary">
-                       Go to Login
-                   </a>
-               </div>
-           }
-           @case ('error') {
-               <div class="error-state">
-                   <div class="icon error-icon">✗</div>
-                   <h2>Verification Failed</h2>
-                   <p>{{ message() }}</p>
-                   <a routerLink="/auth/login" class="btn btn-secondary">
-                       Back to Login
-                   </a>
-               </div>
-           }
-       }
-   </div>
+  <div class="auth-brand">
+    <span class="auth-brand-badge">TF</span>
+    <span class="auth-brand-name">TaskFlow</span>
+  </div>
+
+  <div class="auth-card">
+    @switch (status()) {
+      @case ('loading') {
+        <div class="loading-state">
+          <div class="spinner"></div>
+          <h2>Verifying your email...</h2>
+          <p>Please wait a moment while we confirm your link.</p>
+        </div>
+      }
+      @case ('success') {
+        <div class="success-state">
+          <div class="icon success-icon">&#10003;</div>
+          <h2>Email Verified!</h2>
+          <p>{{ message() }}</p>
+          <a routerLink="/auth/login" class="btn btn-primary">
+            Go to Login
+          </a>
+        </div>
+      }
+      @case ('error') {
+        <div class="error-state">
+          <div class="icon error-icon">&#10007;</div>
+          <h2>Verification Failed</h2>
+          <p>{{ message() }}</p>
+          <a routerLink="/auth/login" class="btn btn-secondary">
+            Back to Login
+          </a>
+        </div>
+      }
+    }
+  </div>
 </div>

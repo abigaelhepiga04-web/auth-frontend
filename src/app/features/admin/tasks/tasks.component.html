@@ -1,0 +1,507 @@
+<app-app-header />
+
+<section class="tasks-page">
+  <header class="tasks-header">
+    <div>
+      <h1>{{ isAdmin() ? 'All Tasks' : 'My Tasks' }}</h1>
+      <p class="tasks-subtitle">
+        {{ totalCount() }} total &middot; {{ pendingCount() }} Pending &middot;
+        {{ doneCount() }} Done &middot; {{ disabledCount() }} Disabled
+      </p>
+    </div>
+    <div class="header-actions">
+      <button
+        type="button"
+        class="btn btn-secondary"
+        (click)="summarizeWithAi(true)"
+        [disabled]="isSummarizing() || isSummaryCoolingDown()"
+      >
+        {{ isSummarizing() ? 'Summarizing...' : 'Summarize with AI' }}
+      </button>
+
+      <button
+        type="button"
+        class="btn btn-primary"
+        (click)="toggleCreateForm()"
+      >
+        {{ showCreateForm() ? 'Close Form' : '+ New Task' }}
+      </button>
+
+      <button
+        type="button"
+        class="btn btn-outline"
+        (click)="refreshTasks()"
+        [disabled]="isLoading()"
+      >
+        Refresh
+      </button>
+    </div>
+  </header>
+
+  @if (statusMessage(); as msg) {
+    <div class="alert alert-success" role="status">
+      <strong>&#10003;</strong> {{ msg }}
+    </div>
+  }
+
+  @if (error()) {
+    <div class="alert alert-error" role="alert">
+      <span>{{ error() }}</span>
+    </div>
+  }
+
+  @if (showSummary()) {
+    <section
+      #summaryCard
+      class="insights-card"
+      aria-label="Summarize with AI"
+    >
+      <div class="insights-header">
+        <div>
+          <h2>Summarize with AI</h2>
+          <p class="insights-meta">
+            {{ isAdmin() ? 'Admin overview' : 'Personal task summary' }} &middot;
+            {{ filteredTasks().length }} task(s) in view
+          </p>
+        </div>
+
+        <div class="insights-actions">
+          <button
+            type="button"
+            class="btn btn-outline btn-sm"
+            (click)="summarizeWithAi()"
+            [disabled]="isSummarizing() || isSummaryCoolingDown()"
+          >
+            {{ isSummarizing() ? 'Refreshing...' : 'Refresh Summary' }}
+          </button>
+
+          <button
+            type="button"
+            class="btn btn-outline btn-sm"
+            (click)="dismissSummary()"
+            [disabled]="isSummarizing()"
+          >
+            Dismiss
+          </button>
+        </div>
+      </div>
+
+      <div class="insights-body">
+        @if (isSummarizing()) {
+          <p>Generating AI summary...</p>
+        } @else {
+          <p>{{ aiSummary() }}</p>
+        }
+      </div>
+    </section>
+  }
+
+  <!-- Create New Task Form -->
+  @if (showCreateForm()) {
+    <form class="task-form-card" (ngSubmit)="submitNewTask()">
+      <h2>Create New Task</h2>
+
+      @if (formError()) {
+        <div class="form-error">{{ formError() }}</div>
+      }
+
+      <div class="form-grid">
+        <div class="form-field field-span-2">
+          <label for="newTitle">Title <span class="required">*</span></label>
+          <input
+            id="newTitle"
+            type="text"
+            placeholder="e.g., Review sprint deliverables"
+            [ngModel]="newTitle()"
+            (ngModelChange)="newTitle.set($event)"
+            name="newTitle"
+            required
+          />
+        </div>
+
+        <div class="form-field">
+          <label for="newPriority">Priority</label>
+          <select
+            id="newPriority"
+            [ngModel]="newPriority()"
+            (ngModelChange)="newPriority.set($event)"
+            name="newPriority"
+          >
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+          </select>
+        </div>
+
+        <div class="form-field">
+          <label for="newDueDate">Due Date (optional)</label>
+          <input
+            id="newDueDate"
+            type="date"
+            [ngModel]="newDueDate()"
+            (ngModelChange)="newDueDate.set($event)"
+            name="newDueDate"
+          />
+        </div>
+
+        @if (isAdmin()) {
+          <div class="form-field field-span-2">
+            <label for="newAssigneeId">Assign To <span class="required">*</span></label>
+            <select
+              id="newAssigneeId"
+              [ngModel]="newAssigneeId()"
+              (ngModelChange)="newAssigneeId.set($event)"
+              name="newAssigneeId"
+              required
+            >
+              @for (member of assigneeOptions(); track member.id) {
+                <option [value]="member.id" [title]="member.email">
+                  {{ member.name }} ({{ member.role | titlecase }})
+                </option>
+              }
+            </select>
+          </div>
+        }
+
+        <div class="form-field field-span-2">
+          <label for="newDescription">Description (optional)</label>
+          <textarea
+            id="newDescription"
+            rows="3"
+            placeholder="Add extra context or notes..."
+            [ngModel]="newDescription()"
+            (ngModelChange)="newDescription.set($event)"
+            name="newDescription"
+          ></textarea>
+          <div class="field-footer-actions">
+            <button
+              type="button"
+              class="btn btn-sm ai-polish-btn"
+              (click)="polishCreateDescription()"
+              [disabled]="
+                isPolishingCreate() ||
+                isPolishCreateCoolingDown() ||
+                isSubmitting()
+              "
+            >
+              &#10024;
+              {{ isPolishingCreate() ? 'Polishing...' : 'AI Polish Description' }}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          (click)="cancelCreate()"
+          [disabled]="isSubmitting()"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          class="btn btn-primary"
+          [disabled]="isSubmitting()"
+        >
+          {{ isSubmitting() ? 'Creating...' : 'Create Task' }}
+        </button>
+      </div>
+    </form>
+  }
+
+  <!-- Filters & Search -->
+  <div class="toolbar-card">
+    <div class="search-box">
+      <input
+        type="search"
+        placeholder="Search tasks by title, description, or #id..."
+        [ngModel]="searchQuery()"
+        (ngModelChange)="searchQuery.set($event)"
+        name="searchQuery"
+      />
+    </div>
+
+    <div class="filter-controls">
+      <select
+        aria-label="Filter by status"
+        [ngModel]="statusFilter()"
+        (ngModelChange)="onStatusFilterChange($event)"
+        name="statusFilter"
+      >
+        <option value="all">All Statuses</option>
+        <option value="pending">Pending</option>
+        <option value="done">Done</option>
+        <option value="disabled">Disabled</option>
+      </select>
+
+      <select
+        aria-label="Filter by priority"
+        [ngModel]="priorityFilter()"
+        (ngModelChange)="onPriorityFilterChange($event)"
+        name="priorityFilter"
+      >
+        <option value="all">All Priorities</option>
+        <option value="low">Low</option>
+        <option value="medium">Medium</option>
+        <option value="high">High</option>
+      </select>
+
+      @if (isAdmin()) {
+        <select
+          aria-label="Filter by user"
+          [ngModel]="userIdFilter()"
+          (ngModelChange)="onUserIdFilterChange($event)"
+          name="userIdFilter"
+        >
+          <option value="all">All Users</option>
+          @for (member of assigneeOptions(); track member.id) {
+            <option [value]="member.id" [title]="member.email">
+              {{ member.name }} ({{ member.role | titlecase }})
+            </option>
+          }
+        </select>
+
+        <select
+          aria-label="Filter by account state"
+          [ngModel]="accountStateFilter()"
+          (ngModelChange)="onAccountStateFilterChange($event)"
+          name="accountStateFilter"
+        >
+          <option value="all">All States</option>
+          <option value="active">Active Accounts</option>
+          <option value="disabled">Disabled Accounts</option>
+        </select>
+      }
+    </div>
+  </div>
+
+  <!-- Pinned Edit Task Panel (Above List) -->
+  @if (editingTask(); as activeEditTask) {
+    @if (!activeEditTask.isDisabled || isAdmin()) {
+      <section class="task-form-card edit-panel-top" aria-label="Edit task">
+        <div class="edit-panel-header">
+          <h2>Edit Task #{{ activeEditTask.id }}</h2>
+          <span class="edit-panel-subtitle">{{ activeEditTask.title }}</span>
+        </div>
+
+        @if (editFormError()) {
+          <div class="form-error">{{ editFormError() }}</div>
+        }
+
+        <div class="form-grid">
+          <div class="form-field field-span-2">
+            <label for="topEditTitle">
+              Title <span class="required">*</span>
+              <span class="task-id-inline">#{{ activeEditTask.id }}</span>
+            </label>
+            <input
+              id="topEditTitle"
+              type="text"
+              [ngModel]="editTitle()"
+              (ngModelChange)="editTitle.set($event)"
+              name="topEditTitle"
+              required
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="topEditStatus">Status</label>
+            <select
+              id="topEditStatus"
+              [ngModel]="editStatus()"
+              (ngModelChange)="editStatus.set($event)"
+              name="topEditStatus"
+            >
+              <option value="pending">Pending</option>
+              <option value="done">Done</option>
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="topEditPriority">Priority</label>
+            <select
+              id="topEditPriority"
+              [ngModel]="editPriority()"
+              (ngModelChange)="editPriority.set($event)"
+              name="topEditPriority"
+            >
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="topEditDueDate">Due Date (optional)</label>
+            <input
+              id="topEditDueDate"
+              type="date"
+              [ngModel]="editDueDate()"
+              (ngModelChange)="editDueDate.set($event)"
+              name="topEditDueDate"
+            />
+          </div>
+
+          @if (isAdmin()) {
+            <div class="form-field">
+              <label for="topEditAssigneeId">Assigned User</label>
+              <select
+                id="topEditAssigneeId"
+                [ngModel]="editAssigneeId()"
+                (ngModelChange)="editAssigneeId.set($event)"
+                name="topEditAssigneeId"
+              >
+                @for (member of assigneeOptions(); track member.id) {
+                  <option [value]="member.id" [title]="member.email">
+                    {{ member.name }} ({{ member.role | titlecase }})
+                  </option>
+                }
+              </select>
+            </div>
+          }
+
+          <div class="form-field field-span-2">
+            <label for="topEditDescription">Description (optional)</label>
+            <textarea
+              id="topEditDescription"
+              rows="3"
+              placeholder="Add extra context or notes..."
+              [ngModel]="editDescription()"
+              (ngModelChange)="editDescription.set($event)"
+              name="topEditDescription"
+            ></textarea>
+            <div class="field-footer-actions">
+              <button
+                type="button"
+                class="btn btn-sm ai-polish-btn"
+                (click)="polishEditDescription()"
+                [disabled]="
+                  isPolishingEdit() ||
+                  isPolishEditCoolingDown() ||
+                  savingTaskId() === activeEditTask.id
+                "
+              >
+                &#10024;
+                {{ isPolishingEdit() ? 'Polishing...' : 'AI Polish Description' }}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            (click)="cancelEdit()"
+            [disabled]="savingTaskId() === activeEditTask.id"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            class="btn btn-primary btn-sm"
+            (click)="saveEdit(activeEditTask.id)"
+            [disabled]="savingTaskId() === activeEditTask.id"
+          >
+            {{ savingTaskId() === activeEditTask.id ? 'Saving...' : 'Save Changes' }}
+          </button>
+        </div>
+      </section>
+    }
+  }
+
+  <!-- Task List -->
+  @if (isLoading()) {
+    <div class="state-card">Loading tasks...</div>
+  } @else if (filteredTasks().length === 0) {
+    <div class="state-card">
+      <p>No tasks match the current view or filter.</p>
+    </div>
+  } @else {
+    <div class="task-list">
+      @for (task of filteredTasks(); track task.id) {
+        <article
+          class="task-card"
+          [class.is-editing]="editingTaskId() === task.id"
+          [class.is-done]="task.status === 'done' && !task.isDisabled"
+          [class.is-disabled]="task.isDisabled"
+        >
+          <div class="task-main">
+            <div class="task-title-row">
+              <span class="task-id">#{{ task.id }}</span>
+              <h3 class="task-title">{{ task.title }}</h3>
+
+              <div class="badges">
+                <span class="badge priority-{{ task.priority }}">
+                  {{ task.priority | titlecase }}
+                </span>
+                <span class="badge status-{{ task.status }}">
+                  {{ task.status === 'done' ? 'Done' : 'Pending' }}
+                </span>
+                @if (task.isDisabled) {
+                  <span class="badge badge-disabled">Disabled</span>
+                }
+              </div>
+            </div>
+
+            @if (task.description) {
+              <p class="task-description">{{ task.description }}</p>
+            }
+
+            <div class="task-meta">
+              @if (task.dueDate) {
+                <span>Due: {{ task.dueDate | date: 'mediumDate' }}</span>
+              }
+              @if (task.isDisabled) {
+                <span class="disabled-note">Locked by admin</span>
+              }
+              @if (isAdmin() && task.user) {
+                <span>Owner: {{ task.user.name }} ({{ task.user.email }})</span>
+              }
+            </div>
+          </div>
+
+          <div class="task-actions">
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              (click)="toggleStatus(task)"
+              [disabled]="
+                savingTaskId() === task.id ||
+                (task.isDisabled && !isAdmin())
+              "
+            >
+              {{ task.status === 'done' ? 'Reopen' : 'Mark Done' }}
+            </button>
+
+            <button
+              type="button"
+              class="btn btn-outline btn-sm"
+              (click)="startEdit(task)"
+              [disabled]="
+                savingTaskId() === task.id ||
+                (task.isDisabled && !isAdmin())
+              "
+            >
+              Edit
+            </button>
+
+            @if (isAdmin()) {
+              <button
+                type="button"
+                class="btn btn-outline btn-sm task-toggle-btn"
+                [class.is-enable-action]="task.isDisabled"
+                (click)="toggleTaskDisabled(task)"
+                [disabled]="togglingDisabledId() === task.id"
+              >
+                {{ task.isDisabled ? 'Enable' : 'Disable' }}
+              </button>
+            }
+          </div>
+        </article>
+      }
+    </div>
+  }
+</section>

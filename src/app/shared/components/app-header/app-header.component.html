@@ -1,0 +1,35 @@
+<header class="top-nav">
+  <div class="top-nav-inner">
+    <div class="brand-group">
+      <a routerLink="/dashboard" class="brand-title">TaskFlow</a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a routerLink="/dashboard" routerLinkActive="active" class="nav-link">
+          Dashboard
+        </a>
+        <a routerLink="/tasks" routerLinkActive="active" class="nav-link">
+          Tasks
+        </a>
+
+        @if (isAdmin()) {
+          <a
+            routerLink="/admin/users"
+            routerLinkActive="active"
+            class="nav-link admin-link"
+          >
+            User Management
+          </a>
+        }
+      </nav>
+    </div>
+
+    @if (currentUser(); as user) {
+      <div class="user-controls">
+        <span class="user-badge">{{ user.name }}</span>
+        <span class="role-pill">{{ user.role }}</span>
+        <button type="button" class="nav-logout-btn" (click)="logout()">
+          Logout
+        </button>
+      </div>
+    }
+  </div>
+</header>

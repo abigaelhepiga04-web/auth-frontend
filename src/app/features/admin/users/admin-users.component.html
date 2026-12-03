@@ -1,0 +1,312 @@
+<app-app-header />
+
+<main class="admin-page">
+  <div class="admin-container">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">User Management</h1>
+        <p class="page-subtitle">
+          Manage user roles, account activation states, and access privileges.
+        </p>
+      </div>
+      <div class="header-actions">
+        <button
+          type="button"
+          class="btn-primary"
+          (click)="toggleCreateForm()"
+          [disabled]="isCreating()"
+        >
+          {{ showCreateForm() ? 'Close Form' : '+ Add User' }}
+        </button>
+        <button
+          type="button"
+          class="btn-secondary"
+          (click)="loadUsers()"
+          [disabled]="isLoading()"
+        >
+          Refresh
+        </button>
+      </div>
+    </div>
+
+    @if (statusMessage(); as msg) {
+      <div class="alert alert-success" role="status">{{ msg }}</div>
+    }
+
+    @if (error(); as err) {
+      <div class="alert alert-error" role="alert">{{ err }}</div>
+    }
+
+    @if (showCreateForm()) {
+      <section class="card create-user-card" aria-label="Create new user">
+        <div class="section-header">
+          <h2 class="section-title">Create New User</h2>
+          <p class="section-subtitle">
+            New users added here are automatically verified and ready to sign in.
+          </p>
+        </div>
+
+        <form class="create-user-form" novalidate (ngSubmit)="createUser()">
+          <div class="form-grid">
+            <div class="form-field">
+              <label class="field-label" for="new-user-name">Full Name</label>
+              <input
+                id="new-user-name"
+                name="name"
+                type="text"
+                class="input-control"
+                [class.input-invalid]="shouldShowFieldError('name')"
+                placeholder="Jane Doe"
+                [ngModel]="newUser().name"
+                (ngModelChange)="updateNewUserField('name', $event)"
+                (blur)="markFieldTouched('name')"
+              />
+              @if (shouldShowFieldError('name')) {
+                <span class="field-error">{{ nameError() }}</span>
+              }
+            </div>
+
+            <div class="form-field">
+              <label class="field-label" for="new-user-email">Email</label>
+              <input
+                id="new-user-email"
+                name="email"
+                type="email"
+                class="input-control"
+                [class.input-invalid]="shouldShowFieldError('email')"
+                placeholder="jane@example.com"
+                [ngModel]="newUser().email"
+                (ngModelChange)="updateNewUserField('email', $event)"
+                (blur)="markFieldTouched('email')"
+              />
+              @if (shouldShowFieldError('email')) {
+                <span class="field-error">{{ emailError() }}</span>
+              }
+            </div>
+
+            <div class="form-field">
+              <label class="field-label" for="new-user-password">Password</label>
+              <input
+                id="new-user-password"
+                name="password"
+                type="password"
+                class="input-control"
+                [class.input-invalid]="shouldShowFieldError('password')"
+                placeholder="Min 8 chars, letter + number"
+                [ngModel]="newUser().password"
+                (ngModelChange)="updateNewUserField('password', $event)"
+                (blur)="markFieldTouched('password')"
+              />
+              @if (shouldShowFieldError('password')) {
+                <span class="field-error">{{ passwordError() }}</span>
+              }
+            </div>
+
+            <div class="form-field">
+              <label class="field-label" for="new-user-role">Role</label>
+              <select
+                id="new-user-role"
+                name="role"
+                class="input-control"
+                [ngModel]="newUser().role"
+                (ngModelChange)="updateNewUserField('role', $event)"
+              >
+                <option value="USER">USER</option>
+                <option value="ADMIN">ADMIN</option>
+              </select>
+            </div>
+
+            <div class="form-field">
+              <label class="field-label" for="new-user-age">Age (optional)</label>
+              <input
+                id="new-user-age"
+                name="age"
+                type="number"
+                class="input-control"
+                [class.input-invalid]="shouldShowFieldError('age')"
+                placeholder="e.g. 21"
+                [ngModel]="newUser().age"
+                (ngModelChange)="updateNewUserField('age', $event)"
+                (blur)="markFieldTouched('age')"
+              />
+              @if (shouldShowFieldError('age')) {
+                <span class="field-error">{{ ageError() }}</span>
+              }
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button
+              type="button"
+              class="btn-action"
+              (click)="toggleCreateForm()"
+              [disabled]="isCreating()"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              class="btn-primary"
+              [disabled]="isCreating()"
+            >
+              {{ isCreating() ? 'Creating...' : 'Create User' }}
+            </button>
+          </div>
+        </form>
+      </section>
+    }
+
+    <section class="stats-grid" aria-label="User summary">
+      <div class="card stat-card">
+        <span class="stat-label">Total Users</span>
+        <span class="stat-value">{{ totalCount() }}</span>
+      </div>
+      <div class="card stat-card">
+        <span class="stat-label">Active Accounts</span>
+        <span class="stat-value">{{ activeCount() }}</span>
+      </div>
+      <div class="card stat-card">
+        <span class="stat-label">Disabled</span>
+        <span class="stat-value">{{ disabledCount() }}</span>
+      </div>
+      <div class="card stat-card">
+        <span class="stat-label">Admins</span>
+        <span class="stat-value">{{ adminCount() }}</span>
+      </div>
+    </section>
+
+    <section class="card filters-bar" aria-label="Filter users">
+      <input
+        type="search"
+        class="input-control search-input"
+        placeholder="Search by name, email, or #id..."
+        [ngModel]="searchQuery()"
+        (ngModelChange)="searchQuery.set($event)"
+      />
+
+      <select
+        class="input-control select-control"
+        aria-label="Filter by role"
+        [ngModel]="roleFilter()"
+        (ngModelChange)="onRoleFilterChange($event)"
+      >
+        <option value="all">All Roles</option>
+        <option value="ADMIN">Admin</option>
+        <option value="USER">User</option>
+      </select>
+
+      <select
+        class="input-control select-control"
+        aria-label="Filter by status"
+        [ngModel]="statusFilter()"
+        (ngModelChange)="onStatusFilterChange($event)"
+      >
+        <option value="all">All Statuses</option>
+        <option value="active">Active</option>
+        <option value="disabled">Disabled</option>
+      </select>
+    </section>
+
+    <section class="card table-card">
+      @if (isLoading()) {
+        <div class="empty-state">Loading users...</div>
+      } @else if (filteredUsers().length === 0) {
+        <div class="empty-state">No users match the current filters.</div>
+      } @else {
+        <div class="table-responsive">
+          <table class="users-table">
+            <thead>
+              <tr>
+                <th>User</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th>Joined</th>
+                <th class="actions-col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (user of filteredUsers(); track user.id) {
+                <tr [class.row-disabled]="!user.isActive">
+                  <td>
+                    <div class="user-row-main">
+                      <span class="user-id-badge">#{{ user.id }}</span>
+                      <div class="user-cell">
+                        <span class="user-name">
+                          {{ user.name }}
+                          @if (isSelf(user)) {
+                            <span class="self-tag">You</span>
+                          }
+                        </span>
+                        <span class="user-email">{{ user.email }}</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <span
+                      class="badge"
+                      [class.badge-admin]="user.role === 'ADMIN'"
+                      [class.badge-user]="user.role === 'USER'"
+                    >
+                      {{ user.role }}
+                    </span>
+                  </td>
+                  <td>
+                    <span
+                      class="badge"
+                      [class.badge-active]="user.isActive"
+                      [class.badge-inactive]="!user.isActive"
+                    >
+                      {{ user.isActive ? 'Active' : 'Disabled' }}
+                    </span>
+                  </td>
+                  <td class="date-cell">
+                    {{ user.createdAt | date: 'mediumDate' }}
+                  </td>
+                  <td class="actions-col">
+                    <div class="action-buttons">
+                      <button
+                        type="button"
+                        class="btn-action"
+                        [disabled]="isSelf(user) || savingUserId() === user.id"
+                        [title]="
+                          isSelf(user)
+                            ? 'You cannot change your own role'
+                            : user.role === 'ADMIN'
+                              ? 'Demote to User'
+                              : 'Promote to Admin'
+                        "
+                        (click)="toggleRole(user)"
+                      >
+                        {{ user.role === 'ADMIN' ? 'Make User' : 'Make Admin' }}
+                      </button>
+
+                      <button
+                        type="button"
+                        class="btn-action"
+                        [class.btn-danger-outline]="user.isActive"
+                        [class.btn-success-outline]="!user.isActive"
+                        [disabled]="!canToggleStatus(user) || savingUserId() === user.id"
+                        [title]="
+                          isSelf(user)
+                            ? 'You cannot disable your own account'
+                            : user.isActive && user.role === 'ADMIN'
+                              ? 'Demote to User before disabling'
+                              : user.isActive
+                                ? 'Disable account'
+                                : 'Enable account'
+                        "
+                        (click)="toggleStatus(user)"
+                      >
+                        {{ user.isActive ? 'Disable' : 'Enable' }}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  </div>
+</main>
