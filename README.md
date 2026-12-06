@@ -188,3 +188,67 @@ XSS & input handling: Angular automatically sanitizes template bindings/interpol
 10. How does this Angular frontend demonstrate the "Integrative Programming" concepts from this course?
 
 It connects an Angular SPA client to a Node.js authentication backend over HTTP/JSON—aligning DTOs/interfaces with API endpoints, sending bearer tokens, handling status codes and verification/reset links, and coordinating client state with server persistence.
+
+# Angular 21 Auth Frontend
+
+## Live Demo
+- App: https://it312-ipt-app.vercel.app
+
+## Features
+- Login / Registration
+- Email Verification
+- Forgot / Reset Password
+- Protected Dashboard
+- JWT Token Management
+- Reactive Forms
+- Modern Angular (Standalone Components, Signals)
+
+## Tech Stack
+- Angular 21
+- TypeScript
+- RxJS
+- Angular Router
+- Reactive Forms
+- Signals for state management
+
+## Screenshots
+[Add screenshots of each page]
+
+Register Page (/auth/register): ![Register Page](./screenshots/register-a.png)
+
+Registration Success Page (/auth/register): ![Register Page](./screenshots/registration-success-page-a.png)
+
+Brevo Verify Your Email Page (/.email/message): ![Verify Your Email Page](./screenshots/brevo-verify-email.png)
+
+Verify Email Page (/verify-email): ![Verify Email Page](./screenshots/verify-email-a.png)
+
+Login Page (/auth/login): ![Login Page](./screenshots/login-a.png)
+
+Forgot Password Page (/auth/forgot-password): ![Forgot Password Page](./screenshots/forgot-password-a.png)
+
+Brevo Reset Your Password Page (/.email/message): ![Reset Your Password Page](./screenshots/brevo-reset-password.png)
+
+Reset Password Page (/reset-password): ![Reset Password Page](./screenshots/reset-password-a.png)
+
+Reset Password Success Page (/reset-password): ![Reset Password Success Page](./screenshots/success-reset-password-a.png)
+
+Dashboard Page User (/dashboard): ![Dashboard Page](./screenshots/dashboard-user.png)
+
+Task Page User (/dashboard): ![Task Page](./screenshots/task-page-user.png)
+
+Dashboard Page Amin (/dashboard): ![Dashboard Page](./screenshots/dashboard-admin.png)
+
+Task Page Admin (/dashboard): ![Task Page](./screenshots/task-page-admin.png)
+
+User Management Page (/dashboard): ![User Management Page](./screenshots/user-management.png)
+
+## Setup Instructions
+1. Clone repository
+2. Install dependencies: `npm install`
+3. Update `src/environments/environment.ts` with your API URL
+4. Start development server: `ng serve`
+5. Open http://localhost:4200
+
+## Deployment
+- Deployed on Vercel
+- Connects to backend API on Render
