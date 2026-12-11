@@ -116,6 +116,7 @@
   font-size: 0.875rem; /* 14px */
   font-weight: 600;
   color: #64748b;
+  flex-shrink: 0;
 }
 
 .detail-row dd {
@@ -125,6 +126,8 @@
   color: #0f172a;
   text-align: right;
   word-break: break-word;
+  flex: 1; 
+  min-width: 0;
 }
 
 .role-badge {
@@ -169,6 +172,43 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+.url-redirect-form {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.url-redirect-form input {
+  flex: 1 1 auto;
+  width: auto;
+  max-width: 240px;
+  min-width: 140px;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  font-family: inherit;
+  color: #0f172a;
+  background: #ffffff;
+}
+
+.url-redirect-form .btn,
+.url-redirect-form button {
+  width: auto;
+  flex: 0 0 auto;
+  padding: 0.4rem 0.8rem;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.field-error {
+  margin: 0.35rem 0 0;
+  font-size: 0.75rem;
+  color: #b91c1c;
+  text-align: right;
 }
 
 @media (max-width: 820px) {
