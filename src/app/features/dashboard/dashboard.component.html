@@ -61,6 +61,28 @@
             <dd>{{ user.age ?? '—' }}</dd>
           </div>
           <div class="detail-row">
+            <dt><label for="searchUrlInput">Search URL</label></dt>
+            <dd>
+              <form class="url-redirect-form" (ngSubmit)="redirectToUrl(urlInput.value)">
+                <input
+                  #urlInput
+                  type="text"
+                  id="searchUrlInput"
+                  name="searchUrl"
+                  [value]="searchUrl()"
+                  (input)="searchUrl.set(urlInput.value)"
+                  placeholder="e.g. https://your-app.com"
+                />
+                <button type="submit" class="btn btn-sm btn-secondary">
+                  Go
+                </button>
+              </form>
+              @if (urlError(); as err) {
+                <p class="field-error">{{ err }}</p>
+              }
+            </dd>
+          </div>
+          <div class="detail-row">
             <dt>Role</dt>
             <dd><span class="role-badge">{{ user.role }}</span></dd>
           </div>

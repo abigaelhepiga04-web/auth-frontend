@@ -1,5 +1,6 @@
 import { Component, OnDestroy, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms'; 
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { AppHeaderComponent } from '../../shared/components/app-header/app-header.component';
@@ -7,7 +8,7 @@ import { AppHeaderComponent } from '../../shared/components/app-header/app-heade
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterLink, AppHeaderComponent],
+  imports: [CommonModule, FormsModule, RouterLink, AppHeaderComponent], 
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css',
 })
@@ -22,6 +23,9 @@ export class DashboardComponent implements OnDestroy {
   verifyingSession = signal<boolean>(false);
   sessionStatusMessage = signal<string | null>(null);
   sessionStatusError = signal<string | null>(null);
+  searchUrl = signal('');
+  urlError = signal<string | null>(null);
+  
 
   verifySession(): void {
     if (this.verifyingSession()) return;
@@ -49,6 +53,33 @@ export class DashboardComponent implements OnDestroy {
         );
       },
     });
+  }
+
+  redirectToUrl(rawValue: string): void {
+    const trimmed = rawValue.trim();
+    this.urlError.set(null);
+
+    if (!trimmed) {
+      this.urlError.set('Please enter a URL first.');
+      return;
+    }
+
+    const withProtocol = /^https?:\/\//i.test(trimmed)
+      ? trimmed
+      : `https://${trimmed}`;
+
+    try {
+      const parsed = new URL(withProtocol);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        this.urlError.set('Only http and https URLs are supported.');
+        return;
+      }
+
+      this.searchUrl.set(parsed.toString());
+      window.location.assign(parsed.toString());
+    } catch {
+      this.urlError.set('Please enter a valid URL (e.g. https://your-app.com).');
+    }
   }
 
   logout(): void {
